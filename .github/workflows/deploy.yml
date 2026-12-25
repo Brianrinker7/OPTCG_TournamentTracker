@@ -36,7 +36,7 @@ jobs:
         run: |
           sudo apt-get install -y -qq sshpass > /dev/null
           printf -- '-mkdir /merry\n-mkdir /merry/assets\n' > mkdirs.txt
-          sshpass -e sftp -P 2222 -o StrictHostKeyChecking=no -b mkdirs.txt "$FTP_USER@66.96.162.136"
+          sshpass -e sftp -P 2222 -o StrictHostKeyChecking=no -o BatchMode=no -b mkdirs.txt "$FTP_USER@66.96.162.136"
 
       - name: Deploy via SFTP
         uses: wlixcc/SFTP-Deploy-Action@v1.2.4
