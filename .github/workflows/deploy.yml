@@ -1,0 +1,39 @@
+name: Deploy
+
+# Same pipeline as OPTCG_SetTracking_Frontend: build on every push to main, upload dist/ over SFTP.
+# merry.brinker.design is the host's /merry folder. Needs repo secrets FTP_USER and FTP_PASSWORD
+# (same values as the frontend repo's).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npx vite build
+
+      - name: Deploy via SFTP
+        uses: wlixcc/SFTP-Deploy-Action@v1.2.4
+        with:
+          server: 66.96.162.136
+          port: 2222
+          username: ${{ secrets.FTP_USER }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          local_path: ./dist/*
+          remote_path: /merry
+          sftp_only: true
+          sftpargs: "-o StrictHostKeyChecking=no"

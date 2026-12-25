@@ -1,0 +1,21 @@
+/* Minimal for the MVP (decided 2026-12-24); a custom theme comes later. */
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.4;
+}
+
+body {
+  margin: 0;
+}
+
+.shell {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
+
+.build {
+  opacity: 0.6;
+  font-size: 0.8rem;
+}
