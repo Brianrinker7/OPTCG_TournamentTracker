@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { api, setToken, getToken, API_BASE } from '../api';
+import { api, setToken, getToken, API_BASE, BUILT_IN_TOKEN } from '../api';
 import { useStore, setBoot, sync, discardFailed, retryFailed } from '../store';
 import { TopBar, go } from '../ui';
 
@@ -92,7 +92,10 @@ export default function Settings() {
 
         <section className="card">
           <h2 className="section_title">{status.authFailed ? 'Token refused: enter it again' : 'Access token'}</h2>
-          <p className="row_meta">{getToken() ? 'A token is saved on this phone.' : 'No token saved.'}</p>
+          <p className="row_meta">
+            {localStorage.getItem('merry.token') ? 'A token is saved on this phone.'
+              : BUILT_IN_TOKEN ? 'Using the token built into this site (it is password-protected).' : 'No token saved.'}
+          </p>
           <TokenForm cta="Replace token" />
         </section>
 

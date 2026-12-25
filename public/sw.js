@@ -2,7 +2,7 @@
 // copy in localStorage and syncs through the outbox (src/store.js). Only same-origin GETs are cached.
 //   - the page itself: network first (fresh deploys show up), cached copy if the network is slow or gone
 //   - hashed build files, icons, manifest: cache first (a new build has new file names)
-const CACHE = 'merry-v2'; // bump when icons or other unhashed files change
+const CACHE = 'merry-v3'; // bump when icons or other unhashed files change
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png'];
 const NETWORK_WAIT_MS = 4000;
 

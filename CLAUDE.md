@@ -17,6 +17,9 @@ npm run preview  # preview the build
 ## Deploy
 Push to `main` → GitHub Action (`.github/workflows/deploy.yml`) builds and uploads `dist/` over SFTP to the host's
 `/merry` folder → https://merry.brinker.design. Repo secrets `FTP_USER` / `FTP_PASSWORD` (same as the frontend's).
+Optional secret `ME_API_TOKEN` builds the backend token into the app (no token prompt on the phone). Only safe because
+`/merry` is password-protected on the host like sunny; the workflow refuses to build it in unless the site answers 401.
+If that protection is ever removed, rotate `ME_API_TOKEN` on Render.
 
 ## Structure
 - `src/store.js`: offline-first store in localStorage (events, rounds, an ordered outbox of PUT/DELETE writes,
@@ -26,7 +29,7 @@ Push to `main` → GitHub Action (`.github/workflows/deploy.yml`) builds and upl
   `src/App.jsx`, leader picker in `src/leaders.jsx`. `public/sw.js`: offline app shell (production builds only).
 - Imported One Piece Trends events/rounds are view-only here.
 - Keep `dist/` flat (`assetsDir: ''`, no subfolders in `public/`): the deploy's SFTP action can't create folders.
-- Icons: `icon-src/icon.svg`, rendered to `public/*.png` (the Merry ram, redrawn from Brian's image; background #cfe4f7).
+- Icons: `icon-src/icon.svg`, rendered to `public/*.png` (the Merry ram (Brian's own SVG); background #cfe4f7).
 
 ## Testing
 Never point a test at the real `OPTCG_Gameplay`. Copy leaders/venues/formats (+ a few events) into a throwaway DB,

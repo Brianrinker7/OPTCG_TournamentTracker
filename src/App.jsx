@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { getToken } from './api';
 import { sync, useStore } from './store';
+import { TopBar } from './ui';
 import Home from './screens/Home';
 import EventForm from './screens/EventForm';
 import EventView from './screens/EventView';
@@ -23,12 +24,34 @@ function useRoute() {
   return route;
 }
 
+// First launch with a token but no cached data: load it (the server may need a minute to wake up).
+function FirstLoad() {
+  const { status } = useStore();
+  return (
+    <>
+      <TopBar right={<span />} />
+      <main className="page">
+        <h1 className="page_title">Welcome aboard</h1>
+        {status.syncing || !status.lastError
+          ? <p>Loading leaders and events… The server can take a minute to wake up.</p>
+          : (
+            <>
+              <p className="error">Couldn’t load: {status.lastError}.</p>
+              <button type="button" className="btn btn_primary btn_block" onClick={() => sync({ force: true })}>Try again</button>
+            </>
+          )}
+      </main>
+    </>
+  );
+}
+
 export default function App() {
   const route = useRoute();
   const { boot } = useStore();
   useEffect(() => { sync(); }, []);
 
-  if (!getToken() || !boot) return <Setup />;
+  if (!getToken()) return <Setup />;
+  if (!boot) return <FirstLoad />; // token built in (or saved) but nothing cached yet
 
   const [path, query = ''] = route.split('?');
   const params = new URLSearchParams(query);

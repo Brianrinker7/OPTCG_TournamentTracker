@@ -3,8 +3,11 @@
 
 export const API_BASE = import.meta.env.VITE_API_BASE || 'https://optcg-settracking-backend.onrender.com';
 
+// The token comes from the phone (typed once in Setup) or, when the site is password-protected on the host,
+// from the build (repo secret ME_API_TOKEN -> VITE_ME_TOKEN, see deploy.yml). A typed token wins.
 const TOKEN_KEY = 'merry.token';
-export const getToken = () => localStorage.getItem(TOKEN_KEY) || '';
+export const BUILT_IN_TOKEN = import.meta.env.VITE_ME_TOKEN || '';
+export const getToken = () => localStorage.getItem(TOKEN_KEY) || BUILT_IN_TOKEN;
 export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
 
 // status 0 = never reached the server (offline, timeout, DNS).

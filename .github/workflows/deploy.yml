@@ -11,6 +11,10 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      # Optional repo secret ME_API_TOKEN: built into the app so the phone never asks for it. Only safe while
+      # merry.brinker.design is password-protected on the host (like sunny); the check below enforces that.
+      HAS_TOKEN: ${{ secrets.ME_API_TOKEN != '' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +27,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Refuse to build the token into an unprotected site
+        if: env.HAS_TOKEN == 'true'
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" https://merry.brinker.design/)
+          if [ "$code" != "401" ]; then
+            echo "merry.brinker.design answered $code, not 401. Password-protect /merry on the host first."
+            exit 1
+          fi
+
       - name: Build
+        env:
+          VITE_ME_TOKEN: ${{ secrets.ME_API_TOKEN }}
         run: npx vite build
 
       # The SFTP action can't create folders (sftp_only), so the build is kept flat (vite.config.js assetsDir).
