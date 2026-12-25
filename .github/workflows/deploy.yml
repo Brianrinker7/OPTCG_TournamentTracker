@@ -26,18 +26,7 @@ jobs:
       - name: Build
         run: npx vite build
 
-      # The SFTP action can't create folders (sftp_only), and `put -r` fails on a subfolder the server doesn't
-      # have yet ("Unable to canonicalize path /merry/assets"). Make them first; a leading "-" ignores
-      # "already exists".
-      - name: Ensure remote folders
-        env:
-          SSHPASS: ${{ secrets.FTP_PASSWORD }}
-          FTP_USER: ${{ secrets.FTP_USER }}
-        run: |
-          sudo apt-get install -y -qq sshpass > /dev/null
-          printf -- '-mkdir /merry\n-mkdir /merry/assets\n' > mkdirs.txt
-          sshpass -e sftp -P 2222 -o StrictHostKeyChecking=no -o BatchMode=no -b mkdirs.txt "$FTP_USER@66.96.162.136"
-
+      # The SFTP action can't create folders (sftp_only), so the build is kept flat (vite.config.js assetsDir).
       - name: Deploy via SFTP
         uses: wlixcc/SFTP-Deploy-Action@v1.2.4
         with:
