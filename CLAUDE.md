@@ -18,6 +18,21 @@ npm run preview  # preview the build
 Push to `main` → GitHub Action (`.github/workflows/deploy.yml`) builds and uploads `dist/` over SFTP to the host's
 `/merry` folder → https://merry.brinker.design. Repo secrets `FTP_USER` / `FTP_PASSWORD` (same as the frontend's).
 
+## Structure
+- `src/store.js`: offline-first store in localStorage (events, rounds, an ordered outbox of PUT/DELETE writes,
+  cached bootstrap). The UI never waits on the network; `sync()` flushes the outbox then refreshes. One outbox entry
+  per path, replaced in place, so an event's PUT stays ahead of its rounds. A queued write wins over server copies.
+- `src/api.js`: token client (`VITE_API_BASE` overrides the production API). Screens in `src/screens/`, hash routes in
+  `src/App.jsx`, leader picker in `src/leaders.jsx`. `public/sw.js`: offline app shell (production builds only).
+- Imported One Piece Trends events/rounds are view-only here.
+- Keep `dist/` flat (`assetsDir: ''`, no subfolders in `public/`): the deploy's SFTP action can't create folders.
+- Icons: `icon-src/icon.svg`, rendered to `public/*.png` (the Merry ram, redrawn from Brian's image; background #cfe4f7).
+
+## Testing
+Never point a test at the real `OPTCG_Gameplay`. Copy leaders/venues/formats (+ a few events) into a throwaway DB,
+run the backend with `PORT=5077 MONGO_DB_GAMEPLAY=OPTCG_Gameplay_trackertest`, and Merry with
+`VITE_API_BASE=http://localhost:5077 npm run dev`; drop the DB afterwards.
+
 ## Decisions (2026-12-24)
 - Tournaments first; casual/practice games through the same round form.
 - Required per round: opponent leader + result. Optional: first/second, dice, notes, tag chips.
