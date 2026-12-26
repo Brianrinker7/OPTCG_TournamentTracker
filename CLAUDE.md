@@ -42,3 +42,15 @@ run the backend with `PORT=5077 MONGO_DB_GAMEPLAY=OPTCG_Gameplay_trackertest`, a
 - Leader only for the MVP (exact deck lists post-MVP). Minimal look for the MVP; custom theme later.
 - Offline-first: phone-made UUIDs + PUT upserts, so replays never duplicate (backend rejects stale writes).
 - No opponent-name field. Round notes are public through the stats routes (see the plan's privacy notes).
+
+## Decisions (2026-12-25, after the first real event)
+- Casual games are a toggle on a game inside an event (queue `casual`, keeps the tournamentId, no round, left out
+  of the record). The old standalone casual flow is gone; past standalone casual games still show on Home.
+- Event titles are made from venue + type (`eventTitle`), imported events included; no name field. Types: a list
+  plus "Other…" for anything new.
+- No draws in the round form. Dice before turn order. Round tags can be added in the round form and renamed or
+  hidden in Settings.
+- Leader art: Limitless CDN images cropped to the top third (they carry a "SAMPLE" mark across the middle). No CORS,
+  so the service worker doesn't cache them.
+- Possible rework: My leader defaults to the last event's leader. Brian is trying it out.
+- The sync badge only shows when something needs attention; sync status lives in Settings.

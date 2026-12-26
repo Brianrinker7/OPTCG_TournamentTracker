@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { api, setToken, getToken, API_BASE, BUILT_IN_TOKEN } from '../api';
-import { useStore, setBoot, sync, discardFailed, retryFailed } from '../store';
+import { useStore, setBoot, sync, discardFailed, retryFailed, allTags, saveTag, newTagId } from '../store';
 import { TopBar, go } from '../ui';
 
 // Ask once for the backend token (ME_API_TOKEN) and check it by loading the bootstrap data.
@@ -35,6 +35,48 @@ function TokenForm({ onDone, cta }) {
         {state.busy ? 'Checking… (can take a minute)' : cta}
       </button>
     </form>
+  );
+}
+
+// Round tags: rename (saves when you leave the field), hide from the round form, or add new ones. Hidden tags
+// keep counting in stats for the games that already have them.
+function TagEditor() {
+  const { state, boot } = useStore();
+  const tags = allTags(state, boot);
+  const [label, setLabel] = useState('');
+  const rename = (t, value) => {
+    const v = value.trim();
+    if (v && v !== t.label) saveTag({ ...t, label: v });
+  };
+  const add = (e) => {
+    e.preventDefault();
+    const v = label.trim();
+    if (!v) return;
+    if (!tags.some((t) => t.label.toLowerCase() === v.toLowerCase())) {
+      saveTag({ tag: newTagId(v, new Set(tags.map((t) => t.tag))), label: v, custom: true });
+    }
+    setLabel('');
+  };
+  return (
+    <section className="card">
+      <h2 className="section_title">Round tags</h2>
+      <ul className="tag_list">
+        {tags.map((t) => (
+          <li key={t.tag} className={t.hidden ? 'tag_row is_hidden' : 'tag_row'}>
+            <input className="input" defaultValue={t.label} maxLength={40} aria-label={`Rename ${t.label}`}
+              onBlur={(e) => rename(t, e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+            <button type="button" className="link" onClick={() => saveTag({ ...t, hidden: !t.hidden })}>
+              {t.hidden ? 'Show' : 'Hide'}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form className="inline tag_add" onSubmit={add}>
+        <input className="input" placeholder="New tag" maxLength={40} value={label} onChange={(e) => setLabel(e.target.value)} />
+        <button type="submit" className="btn" disabled={!label.trim()}>Add</button>
+      </form>
+    </section>
   );
 }
 
@@ -89,6 +131,8 @@ export default function Settings() {
             <button type="button" className="btn btn_block" onClick={retryFailed}>Retry all</button>
           </section>
         )}
+
+        <TagEditor />
 
         <section className="card">
           <h2 className="section_title">{status.authFailed ? 'Token refused: enter it again' : 'Access token'}</h2>

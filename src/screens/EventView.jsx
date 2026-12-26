@@ -1,9 +1,35 @@
 import React, { useEffect, useState } from 'react';
-import { useStore, gamesOf, recordOf, saveTournament, deleteTournament, pullTournament, allVenues, uuid } from '../store';
-import { useLeaders, leaderName, LeaderLine } from '../leaders';
-import { TopBar, go, formatDate, recordText, ordinal, RESULT_LABEL } from '../ui';
+import {
+  useStore, gamesOf, recordOf, saveTournament, deleteTournament, pullTournament, allVenues, eventTitle, uuid,
+} from '../store';
+import { useLeaders, leaderName, LeaderArt } from '../leaders';
+import { TopBar, go, formatDate, recordText, ordinal, RESULT_LABEL, NoteIcon, DiceIcon } from '../ui';
 
 const intOrNull = (v) => (v === '' || v == null ? null : Number.parseInt(v, 10));
+
+// One game as a compact row: round, opponent art + name, then notes / dice / turn order, result last.
+function GameRow({ game, badge, href }) {
+  const { byId } = useLeaders();
+  const set = game.opponentLeader ? game.opponentLeader.split('-')[0] : '';
+  return (
+    <li>
+      <a className="game" href={href}>
+        <span className="game_badge">{badge}</span>
+        <LeaderArt id={game.opponentLeader} size="sm" />
+        <span className="game_main">
+          <span className="game_set">{set}</span>
+          <span className="game_name">{leaderName(byId, game.opponentLeader)}</span>
+        </span>
+        <span className="game_facts">
+          {game.notes ? <NoteIcon /> : <span className="icon" />}
+          {game.wonDice != null ? <DiceIcon won={game.wonDice} /> : <span className="icon" />}
+          <span className="game_turn">{game.wentFirst === true ? '1st' : game.wentFirst === false ? '2nd' : ''}</span>
+        </span>
+        <span className={`pill pill_${game.result}`}>{RESULT_LABEL[game.result]}</span>
+      </a>
+    </li>
+  );
+}
 
 export default function EventView({ id }) {
   const { state, boot } = useStore();
@@ -18,13 +44,19 @@ export default function EventView({ id }) {
     return (<><TopBar back="/" /><main className="page"><p className="empty">That event isn’t on this phone.</p></main></>);
   }
 
-  const games = gamesOf(state, id);
+  const venues = allVenues(state, boot);
+  const title = eventTitle(t, venues);
+  const all = gamesOf(state, id);
+  const games = all.filter((g) => !g.casual);
+  const side = all.filter((g) => g.casual);
   const record = recordOf(state, t);
   const editable = !t.imported;
+  const live = editable && t.status === 'inProgress';
   const played = [...games.map((g) => g.round || 0), ...(t.byes || [])];
   const nextRound = (played.length ? Math.max(...played) : 0) + 1;
-  const venue = allVenues(state, boot).find((v) => v.id === t.venueId);
+  const venue = venues.find((v) => v.id === t.venueId);
   const loading = !t.gamesLoaded && record && record.games > games.length;
+  const href = (g) => (editable ? `#/event/${id}/round/${g.id}` : undefined);
 
   // Rounds and byes in one list, by round number.
   const rows = [
@@ -37,34 +69,53 @@ export default function EventView({ id }) {
   const finish = () => saveTournament({ ...t, status: 'complete', placement: intOrNull(placement), dropped });
   const reopen = () => saveTournament({ ...t, status: 'inProgress' });
   const remove = () => {
-    if (window.confirm(`Delete “${t.title}” and its ${games.length} rounds?`)) {
+    if (window.confirm(`Delete “${title}” and its ${all.length} games?`)) {
       deleteTournament(id);
       go('/');
     }
   };
 
+  const standing = t.status === 'complete'
+    ? [t.placement ? ordinal(t.placement) : 'Finished', t.playerCount ? `${t.playerCount} players` : null, t.dropped ? 'Dropped' : null]
+    : ['In progress', t.playerCount ? `${t.playerCount} players` : null];
+
   return (
     <>
-      <TopBar back="/" title={t.title} />
+      <TopBar back="/" />
       <main className="page">
-        <section className="summary">
-          <div className="summary_record">{recordText(record)}</div>
-          <div className="summary_meta">
-            <LeaderLine id={t.myLeader} />
-            <span className="row_meta">
-              {[formatDate(t.date), venue && venue.name, t.format, t.type].filter(Boolean).join(' · ')}
+        <section className="event_head card">
+          <div className="event_title_row">
+            <h1 className="event_title">{title}</h1>
+            <span className="chips_inline">
+              {t.format && <span className="tag tag_format">{t.format}</span>}
+              {t.type && <span className="tag tag_type">{t.type}</span>}
             </span>
-            {record && record.byes > 0 && <span className="row_meta">{record.byes} bye{record.byes > 1 ? 's' : ''}</span>}
-            {t.status === 'complete' && (
-              <span className="row_meta">
-                {t.placement ? `${ordinal(t.placement)}${t.playerCount ? ` of ${t.playerCount}` : ''}` : 'Finished'}
-                {t.dropped ? ' · dropped' : ''}
-              </span>
-            )}
+          </div>
+          <div className="event_body">
+            <LeaderArt id={t.myLeader} size="lg" />
+            <div className="event_stats">
+              <div className="event_pair">
+                <span>
+                  <span className="game_set">{t.myLeader ? t.myLeader.split('-')[0] : ''}</span>
+                  <span className="event_leader">{leaderName(byId, t.myLeader)}</span>
+                </span>
+                <span className="event_record_box">
+                  <span className="game_set">Record</span>
+                  <span className="event_record">{recordText(record)}</span>
+                </span>
+              </div>
+              <div className="event_standing">
+                {standing.filter(Boolean).map((x, i) => <span key={x}>{i > 0 && <span className="dot_sep">•</span>}{x}</span>)}
+              </div>
+            </div>
+          </div>
+          <div className="event_meta">
+            {[formatDate(t.date), venue && venue.name, record && record.byes ? `${record.byes} bye${record.byes > 1 ? 's' : ''}` : null]
+              .filter(Boolean).join(' · ')}
           </div>
         </section>
 
-        {editable && t.status === 'inProgress' && (
+        {live && (
           <div className="actions">
             <button type="button" className="btn btn_primary" onClick={() => go(`/event/${id}/round/${uuid()}?r=${nextRound}`)}>
               Log round {nextRound}
@@ -77,36 +128,30 @@ export default function EventView({ id }) {
           <h2 className="section_title">Rounds{t.rounds ? ` (${t.rounds} Swiss)` : ''}</h2>
           {loading && <p className="empty">Loading rounds…</p>}
           {!loading && rows.length === 0 && <p className="empty">No rounds yet.</p>}
-          <ul className="list">
+          <ul className="games">
             {rows.map((r) => (r.bye ? (
-              <li key={`bye${r.round}`} className="row">
-                <span className="row_round">R{r.round}</span>
-                <span className="row_main"><span className="row_title">Bye</span></span>
-                {editable && t.status === 'inProgress' && (
-                  <button type="button" className="link" onClick={() => removeBye(r.round)}>Remove</button>
-                )}
+              <li key={`bye${r.round}`} className="game">
+                <span className="game_badge">{r.round}</span>
+                <span className="game_main"><span className="game_name">Bye</span></span>
+                {live && <button type="button" className="link" onClick={() => removeBye(r.round)}>Remove</button>}
               </li>
             ) : (
-              <li key={r.game.id}>
-                <a className="row" href={editable ? `#/event/${id}/round/${r.game.id}` : undefined}>
-                  <span className="row_round">R{r.game.round ?? '?'}</span>
-                  <span className="row_main">
-                    <span className="row_title">{leaderName(byId, r.game.opponentLeader)}</span>
-                    <span className="row_meta">
-                      {[r.game.wentFirst === true ? 'Went 1st' : r.game.wentFirst === false ? 'Went 2nd' : null,
-                        r.game.notes ? `“${r.game.notes.slice(0, 60)}${r.game.notes.length > 60 ? '…' : ''}”` : null]
-                        .filter(Boolean).join(' · ')}
-                    </span>
-                  </span>
-                  <span className={`row_result result_${r.game.result}`}>{RESULT_LABEL[r.game.result]}</span>
-                </a>
-              </li>
+              <GameRow key={r.game.id} game={r.game} badge={r.game.round ?? '?'} href={href(r.game)} />
             )))}
           </ul>
         </section>
 
-        {editable && t.status === 'inProgress' && (
-          <section className="card">
+        {side.length > 0 && (
+          <section>
+            <h2 className="section_title">Casual games (not in the record)</h2>
+            <ul className="games">
+              {side.map((g) => <GameRow key={g.id} game={g} badge="C" href={href(g)} />)}
+            </ul>
+          </section>
+        )}
+
+        {live && (
+          <section className="card finish">
             <h2 className="section_title">Finish</h2>
             <div className="grid2">
               <div className="field">
@@ -130,7 +175,7 @@ export default function EventView({ id }) {
             <button type="button" className="link link_danger" onClick={remove}>Delete event</button>
           </div>
         )}
-        {!editable && <p className="empty">Imported from One Piece Trends: view only.</p>}
+        {!editable && <p className="empty center">Imported from One Piece Trends: view only.</p>}
       </main>
     </>
   );

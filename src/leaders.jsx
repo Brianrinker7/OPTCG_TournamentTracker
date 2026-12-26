@@ -3,6 +3,7 @@ import { useStore } from './store';
 
 // Leader colors as stored in the backend's `leaders` collection ("RG" = red/green).
 const COLORS = { R: 'Red', G: 'Green', U: 'Blue', P: 'Purple', B: 'Black', Y: 'Yellow' };
+const COLOR_HEX = { R: '#d23b2f', G: '#2e8b4e', U: '#2a6fd1', P: '#7b3fb0', B: '#3a3a3a', Y: '#e8b923' };
 const colorNames = (codes) => [...(codes || '')].map((c) => COLORS[c]).filter(Boolean);
 
 export function useLeaders() {
@@ -19,10 +20,31 @@ export const leaderName = (byId, id) => {
   return l ? l.shortName || l.title : id || 'No leader';
 };
 
+// Card art from the public Limitless card-image CDN (the main app's fallback source too). The CDN sends no CORS
+// headers, so the service worker doesn't keep it (opaque copies eat storage quota); offline shows the color frame.
+export const leaderImage = (id) => (id && /^[A-Z]+\d*-\d+$/.test(id)
+  ? `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/one-piece/${id.split('-')[0]}/${id}_EN.webp` : null);
+
+// Square crop of the leader's art, framed in its colors (split for two-color leaders).
+export function LeaderArt({ id, size = 'md' }) {
+  const { byId } = useLeaders();
+  const [failed, setFailed] = useState(false);
+  const l = byId.get(id);
+  const hex = [...((l && l.colors) || '')].map((c) => COLOR_HEX[c]).filter(Boolean);
+  const frame = hex.length > 1 ? `linear-gradient(90deg, ${hex[0]} 50%, ${hex[1]} 50%)` : hex[0] || 'var(--line)';
+  const src = leaderImage(id);
+  return (
+    <span className={`art art_${size}`} style={{ background: frame }} aria-hidden="true">
+      <span className="art_inner">
+        {src && !failed && <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />}
+      </span>
+    </span>
+  );
+}
+
 export function LeaderLine({ id }) {
   const { byId } = useLeaders();
   const l = byId.get(id);
-  const colors = colorNames(l && l.colors);
   return (
     <span className="leader">
       <span className="leader_dots" aria-hidden="true">
@@ -30,7 +52,7 @@ export function LeaderLine({ id }) {
       </span>
       <span className="leader_text">
         <span className="leader_name">{l ? l.shortName || l.title : id}</span>
-        <span className="leader_meta">{[id, colors.join('/')].filter(Boolean).join(' · ')}</span>
+        <span className="leader_meta">{id}</span>
       </span>
     </span>
   );
@@ -105,7 +127,7 @@ export function LeaderPicker({ label, value, onChange, suggestions = [], require
       </ul>
       {value && (
         <button type="button" className="link" onClick={() => setOpen(false)}>
-          Keep {leaderName(byId, value)}
+          Close
         </button>
       )}
     </div>

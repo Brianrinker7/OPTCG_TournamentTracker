@@ -21,7 +21,8 @@ const loadJson = (key, fallback) => {
   }
 };
 
-const EMPTY = { tournaments: {}, games: {}, venues: {}, outbox: [] };
+// tags: tags added/renamed/hidden on this phone, until the server's tag list (bootstrap) has them.
+const EMPTY = { tournaments: {}, games: {}, venues: {}, tags: {}, outbox: [] };
 let state = { ...EMPTY, ...loadJson(STORE_KEY, {}) };
 let boot = loadJson(BOOT_KEY, null); // { at, leaders, venues, formats, tags, recentOpponents }
 let status = { online: navigator.onLine, syncing: false, authFailed: false, lastSyncAt: null, lastError: null };
@@ -81,9 +82,11 @@ const tournamentBody = (t) => ({
   placement: t.placement ?? null, dropped: !!t.dropped, byes: t.byes || [], notes: t.notes || '',
 });
 
+// casual inside an event = a side game: no round, not in the event's record.
 const gameBody = (g) => ({
-  clientUpdatedAt: g.clientUpdatedAt, tournamentId: g.tournamentId || null, round: g.round ?? null,
-  stage: g.tournamentId ? 'swiss' : null, result: g.result, opponentLeader: g.opponentLeader,
+  clientUpdatedAt: g.clientUpdatedAt, tournamentId: g.tournamentId || null, casual: !!g.casual,
+  round: g.casual ? null : g.round ?? null,
+  stage: g.tournamentId && !g.casual ? 'swiss' : null, result: g.result, opponentLeader: g.opponentLeader,
   ...(g.tournamentId ? {} : { myLeader: g.myLeader }), wentFirst: g.wentFirst ?? null, wonDice: g.wonDice ?? null,
   tags: g.tags || [], notes: g.notes || '', playedAt: g.playedAt, tz: g.tz,
 });
@@ -98,6 +101,7 @@ const fromServerTournament = (t, local) => ({
 
 const fromServerGame = (g) => ({
   id: g._id.replace(/^irl:/, ''), tournamentId: g.tournamentId || null, round: g.round ?? null,
+  casual: g.queue === 'casual',
   result: (g.manual && g.manual.result) || g.result, opponentLeader: g.opponent && g.opponent.leader,
   myLeader: g.me && g.me.leader, wentFirst: g.wentFirst ?? null, wonDice: g.wonDice ?? null,
   tags: (g.manual && g.manual.tags) || [], notes: g.notes || '', playedAt: g.playedAt, tz: g.tz || null,
@@ -167,6 +171,26 @@ export function addVenue(name) {
   return id;
 }
 
+// Add, rename or hide a note tag. A new tag's id comes from its label ("Top-decked" -> "top-decked").
+export function saveTag(tag) {
+  const next = { tag: tag.tag, label: tag.label.trim(), hidden: !!tag.hidden, custom: !!tag.custom };
+  setState({
+    ...state,
+    tags: { ...state.tags, [next.tag]: next },
+    outbox: enqueue(state.outbox, 'PUT', `/tags/${next.tag}`, { label: next.label, hidden: next.hidden }),
+  });
+  sync();
+  return next;
+}
+
+export function newTagId(label, taken) {
+  let base = venueSlug(label).slice(0, 36) || 'tag';
+  if (!/^[a-z]/.test(base)) base = `t-${base}`;
+  let id = base;
+  for (let i = 2; taken.has(id); i += 1) id = `${base}-${i}`;
+  return id;
+}
+
 export function discardFailed(path) {
   setState({ ...state, outbox: state.outbox.filter((e) => e.path !== path) });
 }
@@ -231,7 +255,14 @@ async function doSync(force) {
 
 // Refresh from the server. Anything still waiting in the outbox wins over the server's copy.
 async function pull(force) {
-  if (force || !boot || Date.now() - (boot.at || 0) > BOOT_MAX_AGE) setBoot(await api('GET', '/tracker/bootstrap'));
+  // A tag edit that just synced isn't in the cached list yet: refresh it now.
+  const tagsSent = Object.keys(state.tags || {}).some((id) => !pendingPaths().has(`/tags/${id}`));
+  if (force || tagsSent || !boot || Date.now() - (boot.at || 0) > BOOT_MAX_AGE) {
+    setBoot(await api('GET', '/tracker/bootstrap'));
+    const pendingTags = pendingPaths();
+    const keep = Object.fromEntries(Object.entries(state.tags || {}).filter(([id]) => pendingTags.has(`/tags/${id}`)));
+    setState({ ...state, tags: keep });
+  }
 
   const [{ tournaments }, { games }] = await Promise.all([
     api('GET', '/tournaments?limit=60'),
@@ -293,10 +324,12 @@ export const gamesOf = (s, tournamentId) => Object.values(s.games)
   .filter((g) => g.tournamentId === tournamentId)
   .sort((a, b) => (a.round ?? 99) - (b.round ?? 99) || String(a.playedAt).localeCompare(String(b.playedAt)));
 
+// Side games at an event (casual) never count toward its record.
 export function recordOf(s, t) {
   if (!t.gamesLoaded && t.record) return t.record;
   const r = { w: 0, l: 0, d: 0, games: 0, byes: (t.byes || []).length };
   for (const g of gamesOf(s, t.id)) {
+    if (g.casual) continue;
     r.games += 1;
     if (g.result === 'win') r.w += 1;
     else if (g.result === 'loss') r.l += 1;
@@ -310,6 +343,22 @@ export const allVenues = (s, b) => {
   for (const v of Object.values(s.venues)) if (!byId.has(v.id)) byId.set(v.id, v);
   return [...byId.values()].sort((a, b2) => a.name.localeCompare(b2.name));
 };
+
+// Event titles are made from the venue and type ("Kingslayer Store Treasure Cup"), so every event reads the same
+// way, imported ones included. The stored title is only used when there's no venue.
+export function eventTitle(t, venues) {
+  const venue = venues.find((v) => v.id === t.venueId);
+  if (!venue) return t.title || [t.type, 'event'].filter(Boolean).join(' ');
+  return [venue.name, t.type].filter(Boolean).join(' ');
+}
+
+// Server tags (built-ins first) with this phone's unsynced additions and edits on top.
+export function allTags(s, b) {
+  const list = ((b && b.tags) || []).map((t) => ({ ...t, ...(s.tags || {})[t.tag] }));
+  const known = new Set(list.map((t) => t.tag));
+  for (const t of Object.values(s.tags || {})) if (!known.has(t.tag)) list.push(t);
+  return list;
+}
 
 // ---- triggers -------------------------------------------------------------------------------------------
 

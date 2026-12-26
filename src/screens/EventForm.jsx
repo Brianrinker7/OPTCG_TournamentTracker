@@ -1,14 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import { useStore, saveTournament, addVenue, allVenues, uuid, today } from '../store';
+import { useStore, saveTournament, addVenue, allVenues, eventTitle, uuid, today } from '../store';
 import { LeaderPicker } from '../leaders';
 import { TopBar, go } from '../ui';
 
-const TYPES = ['Local', 'Store Treasure Cup', 'Regional', 'Extra Grand Battle', 'Championship', 'Other'];
+// Common types first; any type used before (or typed in under "Other…") joins the list.
+const TYPES = ['Local', 'Store Treasure Cup', 'Store Championship', 'Regional', 'Extra Grand Battle'];
 const NEW_VENUE = '__new__';
+const OTHER_TYPE = '__other__';
 
 const intOrNull = (v) => (v === '' || v == null ? null : Number.parseInt(v, 10));
 
 // New event (id === undefined) or edit an existing one. Defaults come from the most recent event.
+// The title is made from venue + type (eventTitle), so there's no name field.
+// Possible rework (2026-12-25): defaulting My leader to the last event's leader. Brian is trying it out.
 export default function EventForm({ id }) {
   const { state, boot } = useStore();
   const existing = id ? state.tournaments[id] : null;
@@ -26,22 +30,25 @@ export default function EventForm({ id }) {
   });
   const [newVenue, setNewVenue] = useState('');
   const [venueMode, setVenueMode] = useState(f.venueId || venues.length ? 'pick' : 'new');
+  const [typeMode, setTypeMode] = useState('pick');
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
 
   if (id && !existing) {
     return (<><TopBar back="/" /><main className="page"><p className="empty">That event isn’t on this phone.</p></main></>);
   }
 
-  const venueName = venues.find((v) => v.id === f.venueId)?.name;
+  const typedVenue = newVenue.trim();
+  const preview = venueMode === 'new'
+    ? [typedVenue, f.type].filter(Boolean).join(' ')
+    : eventTitle(f, venues);
   const canSave = Boolean(f.date && f.myLeader);
 
   const save = (e) => {
     e.preventDefault();
     if (!canSave) return;
     let venueId = f.venueId;
-    if (venueMode === 'new' && newVenue.trim()) venueId = addVenue(newVenue); // queued before the event
-    const title = f.title.trim() || [venueMode === 'new' ? newVenue.trim() : venueName, f.type].filter(Boolean).join(' ') || 'Event';
-    const t = saveTournament({ ...f, venueId, title });
+    if (venueMode === 'new' && typedVenue) venueId = addVenue(typedVenue); // queued before the event
+    const t = saveTournament({ ...f, type: (f.type || '').trim() || null, venueId, title: preview || 'Event' });
     go(`/event/${t.id}`);
   };
 
@@ -73,6 +80,28 @@ export default function EventForm({ id }) {
             )}
           </div>
 
+          <div className="field">
+            <label className="label" htmlFor="ev_type">Type</label>
+            {typeMode === 'pick' ? (
+              <select
+                id="ev_type"
+                className="input"
+                value={f.type || ''}
+                onChange={(e) => (e.target.value === OTHER_TYPE ? (setTypeMode('new'), set({ type: '' })) : set({ type: e.target.value || null }))}
+              >
+                {types.map((x) => <option key={x} value={x}>{x}</option>)}
+                <option value={OTHER_TYPE}>Other…</option>
+              </select>
+            ) : (
+              <div className="inline">
+                <input id="ev_type" className="input" placeholder="Event type, e.g. Sealed" maxLength={60} autoFocus
+                  value={f.type || ''} onChange={(e) => set({ type: e.target.value })} />
+                <button type="button" className="link" onClick={() => { setTypeMode('pick'); set({ type: 'Local' }); }}>Pick from list</button>
+              </div>
+            )}
+            {preview && <span className="hint">Saved as “{preview}”</span>}
+          </div>
+
           <div className="grid2">
             <div className="field">
               <label className="label" htmlFor="ev_date">Date</label>
@@ -89,28 +118,14 @@ export default function EventForm({ id }) {
 
           <div className="grid2">
             <div className="field">
-              <label className="label" htmlFor="ev_type">Type</label>
-              <select id="ev_type" className="input" value={f.type || ''} onChange={(e) => set({ type: e.target.value || null })}>
-                {types.map((x) => <option key={x} value={x}>{x}</option>)}
-              </select>
-            </div>
-            <div className="field">
               <label className="label" htmlFor="ev_players">Players</label>
               <input id="ev_players" type="number" inputMode="numeric" min="2" className="input" placeholder="Optional"
                 value={f.playerCount ?? ''} onChange={(e) => set({ playerCount: intOrNull(e.target.value) })} />
             </div>
-          </div>
-
-          <div className="grid2">
             <div className="field">
               <label className="label" htmlFor="ev_rounds">Swiss rounds</label>
               <input id="ev_rounds" type="number" inputMode="numeric" min="1" max="20" className="input" placeholder="Optional"
                 value={f.rounds ?? ''} onChange={(e) => set({ rounds: intOrNull(e.target.value) })} />
-            </div>
-            <div className="field">
-              <label className="label" htmlFor="ev_title">Name</label>
-              <input id="ev_title" className="input" placeholder={[venueName, f.type].filter(Boolean).join(' ') || 'Event name'}
-                value={f.title} onChange={(e) => set({ title: e.target.value })} maxLength={120} />
             </div>
           </div>
 
