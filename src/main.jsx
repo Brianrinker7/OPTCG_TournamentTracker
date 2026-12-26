@@ -1,10 +1,13 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import './wave-loop';
 import './styles.css';
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
+    {/* Outside App so changing screens never restarts it. Colours: --wave-* in styles.css. */}
+    <wave-loop class="backdrop" look="inked" period="10" fps="12" aria-hidden="true" />
     <App />
   </React.StrictMode>,
 );

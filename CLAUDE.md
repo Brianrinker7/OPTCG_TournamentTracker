@@ -54,3 +54,8 @@ run the backend with `PORT=5077 MONGO_DB_GAMEPLAY=OPTCG_Gameplay_trackertest`, a
   so the service worker doesn't cache them.
 - Possible rework: My leader defaults to the last event's leader. Brian is trying it out.
 - The sync badge only shows when something needs attention; sync status lives in Settings.
+
+## Decisions (2026-12-26)
+- Full-page wave background (`src/wave-loop.js`, copied from Brian's "Wave loop" Claude artifact): inked look only (no
+  cycling), 10 s per wave, set in `src/main.jsx`. Colours are the `--wave-*` variables in `styles.css` (light + dark).
+- Text never sits on the bare wave: put it in a card, a form panel, or on its own surface-coloured label.

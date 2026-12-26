@@ -15,6 +15,11 @@
   --wait: #8a5a00;
   --radius: 0.75rem;
   --tap: 2.75rem;
+  --wave-sky: #f8f3e2;
+  --wave-foam: #dcebec;
+  --wave-water: #48aea2;
+  --wave-ink: #37407a;
+  --wave-film: #c3e2da;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -28,6 +33,11 @@
     --win: #6fd394;
     --loss: #ff8a80;
     --wait: #f0c060;
+    --wave-sky: #141a3a;
+    --wave-foam: #c9d8f5;
+    --wave-water: #2f62c4;
+    --wave-ink: #0d1233;
+    --wave-film: #8fb0ea;
   }
 }
 
@@ -35,6 +45,17 @@
 body { margin: 0; background: var(--bg); color: var(--text); -webkit-tap-highlight-color: transparent; }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: inherit; text-decoration: none; }
+
+/* ---- wave background (src/wave-loop.js) ----
+   Fixed behind every screen. lvh: iOS toolbars sliding away must not resize (and redraw) it.
+   Text never sits on the bare wave: it goes in a card, a form panel, or on its own surface-coloured label. */
+.backdrop { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none; }
+.page > .form { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
+.page > .page_title, .page > p, .page section:not(.card) > .section_title, .page section:not(.card) > .empty, .page > .footer_links {
+  width: fit-content; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.3rem 0.7rem;
+}
+.page > .center, .page > .footer_links { margin-left: auto; margin-right: auto; }
+.page > .footer_links { padding: 0 1rem; }
 
 /* ---- layout ---- */
 .topbar {
